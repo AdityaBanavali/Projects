@@ -1,261 +1,138 @@
-# Aegis-SHM // Edge Structural Health & Seismic Hazard Monitor
+# AEGIS-SHM (`StrStat`) // Edge Structural Health & Seismic Hazard Monitor
 
-[![ESP32](https://img.shields.io/badge/Hardware-ESP32--WROOM--32-000000?style=for-the-badge&logo=espressif&logoColor=white)](https://www.espressif.com/)
-[![TinyML](https://img.shields.io/badge/Edge%20AI-TinyML%20ANN-10B981?style=for-the-badge&logo=tensorflow&logoColor=white)](https://github.com/AdityaBanavali/StrStat)
+[![ESP32](https://img.shields.io/badge/Hardware-ESP32-000000?style=for-the-badge&logo=espressif&logoColor=white)](https://www.espressif.com/)
+[![TinyML](https://img.shields.io/badge/Edge%20AI-TinyML%20MLP-10B981?style=for-the-badge&logo=tensorflow&logoColor=white)](esp32/esp32.ino)
 [![React 19](https://img.shields.io/badge/Frontend-React%2019%20%2B%20TypeScript-38BDF8?style=for-the-badge&logo=react&logoColor=white)](https://react.dev/)
-[![Three.js](https://img.shields.io/badge/3D%20Twin-Three.js%20%2B%20R3F-black?style=for-the-badge&logo=three.js&logoColor=white)](https://threejs.org/)
-[![Tailwind CSS](https://img.shields.io/badge/Styling-Tailwind%20CSS-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
+[![Three.js](https://img.shields.io/badge/3D%20Twin-Three.js%20%2B%20R3F-111827?style=for-the-badge&logo=three.js&logoColor=white)](https://threejs.org/)
+[![Vite](https://img.shields.io/badge/Build-Vite%206-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vitejs.dev/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B?style=for-the-badge)](LICENSE)
 
-An industrial-grade, dark-mode cyber-physical telemetry dashboard and edge computing system designed for real-time Structural Health Monitoring (SHM), mechanical resonance detection, and automated seismic hazard mitigation.
+**AEGIS-SHM** (`StrStat`) is a cyber-physical **Structural Health Monitoring (SHM)**, seismic vibration analysis, and active/passive damping evaluation platform. It pairs an **ESP32** microcontroller and **MPU-6050** 6-DoF IMU running real-time FFT and on-device TinyML inference with a dark-mode **React + Three.js** SCADA dashboard and 3D Digital Twin.
 
-Powered by an **ESP32** running an on-device **TinyML Multi-Layer Perceptron (ANN)** and **Fast Fourier Transform (FFT)** connected to an **MPU-6050** 6-DoF sensor, streaming live packets to a high-density mission-control React console featuring a real-time 3D kinematic digital twin.
+### Mechanical Engineering Principles Demonstrated
 
----
-
-## System Architecture
-
-```mermaid
-graph TD
-    A[Structure / Shake Table] -->|Mechanical Vibrations| B[MPU-6050 6-DoF IMU]
-    B -->|I2C @ 400kHz| C[ESP32 Edge Microcontroller]
-    
-    subgraph ESP32 Edge Firmware [Sampling @ 50 Hz]
-        C --> D[Pitch / Roll Geometric Calculation]
-        C --> E[Hamming FFT Analysis 64 Samples]
-        E --> F[Dominant Frequency & Peak Magnitude]
-        D --> G[TinyML Feature Extractor 5 Features]
-        F --> G
-        G --> H[Lightweight ANN Dense 5 to 8 to 1]
-        H --> I{Anomaly Score > 0.70?}
-    end
-    
-    I -->|Yes - Critical Seismic Event| J[Relay Trigger: Safety Barrier Solenoid]
-    I -->|Yes - Alarm Trigger| K[Piezo Buzzer 105 dB]
-    I -->|No - Nominal / Resonance Warning| L[Hold Standby]
-    
-    C -->|Async WebSocket Broadcast @ 20 Hz / 50ms| M[Aegis-SHM React Dashboard]
-    M -->|Bi-Directional Command Override| C
-    M --> N[3D Digital Twin Kinematic Simulation]
-    M --> O[Incident Flight Recorder CSV Export]
-```
+- **Structural Dynamics & Harmonic Resonance:** Models single- and multi-degree-of-freedom lateral frame response ($m\ddot{x} + c\dot{x} + kx = F(t)$) and tracks **Dynamic Magnification Factor (DMF)** peaks when excitation frequency approaches the natural frequency ($f_n \approx 3.2\text{--}4.0\text{ Hz}$).
+- **Inter-Story Drift & Code Compliance:** Computes dynamic inertial sway plus geometric tilt displacement across a 5-story cantilever shear frame ($\Delta_i = u_i - u_{i-1}$) and evaluates drift ratio against the **IS 1893:2016 / ASCE 7** elastic limit ($0.004$ / $0.4\%$).
+- **Stiffness Degradation ($\Delta f$):** Tracks downward resonant frequency shift relative to a $f_0 = 4.0\text{ Hz}$ baseline to flag structural fatigue or loss of lateral stiffness ($\ge 15\%$ shift).
+- **Tuned Mass Damper (TMD) & Base Isolation Evaluation:** Quantifies attenuation in Peak Ground Acceleration ($\text{PGA} = \max(0, \|\mathbf{a}\| - 1.0g)$), Modified Mercalli Intensity (**MMI I–X**), spectral peak amplitude, and inter-story drift between un-damped and damped structural configurations.
 
 ---
 
-## Mechanical Engineering Concepts
+## Key Features
 
-This platform integrates fundamental structural mechanics, vibration analysis, and earthquake engineering principles:
-
-### 1. Structural Dynamics & Harmonic Resonance
-* **Equation of Motion (SDOF & MDOF Systems):**
-  $$m\ddot{x}(t) + c\dot{x}(t) + kx(t) = F(t)$$
-  where $m$ is structural mass, $c$ is viscous damping, and $k$ is lateral frame stiffness.
-* **Natural Frequency ($f_n$):**
-  $$\omega_n = \sqrt{\frac{k}{m}}, \quad f_n = \frac{1}{2\pi}\sqrt{\frac{k}{m}}$$
-  The experimental structure has a calibrated fundamental mode around $f_n \approx 3.20\text{ Hz}$ to $4.00\text{ Hz}$.
-* **Resonance Catastrophe & Dynamic Magnification:**
-  When external excitation frequency ($f_{\text{exc}}$) matches natural frequency ($f_{\text{exc}} \approx f_n$), the Dynamic Magnification Factor (DMF) reaches peak:
-  $$\text{DMF} = \frac{1}{\sqrt{\left(1 - \beta^2\right)^2 + (2\zeta\beta)^2}} \quad \xrightarrow{\beta = 1} \quad \frac{1}{2\zeta}$$
-  where $\beta = \frac{f_{\text{exc}}}{f_n}$ and $\zeta$ is the damping ratio. Unchecked resonance generates massive bending moments, cyclic fatigue, and shear failure.
-
-### 2. Stiffness Degradation & Natural Frequency Drift ($\Delta f$)
-* Structural micro-cracking, joint fatigue, and plastic yielding decrease effective stiffness ($k_{\text{eff}} < k_0$).
-* This degradation produces downward shift in the resonant frequency, monitored continuously by:
-  $$\text{Drift (\%)} = \frac{f_{\text{current}} - f_0}{f_0} \times 100\% \quad (f_0 = 4.0\text{ Hz nominal baseline})$$
-* Shifts exceeding $\pm 15\%$ indicate stiffness loss or structural damage.
-
-### 3. Tri-Axial Ground Motion & Peak Ground Acceleration (PGA)
-* **Acceleration Vector Norm:**
-  $$\|\mathbf{a}\| = \sqrt{a_x^2 + a_y^2 + a_z^2}$$
-* **DC Gravity Separation & Dynamic/AC Acceleration:**
-  Earth's static $1.0g$ datum is subtracted to isolate pure dynamic earthquake acceleration:
-  $$\text{PGA} = \max\left(0, \|\mathbf{a}\| - 1.0g\right)$$
-  In the SCADA oscilloscope, the dynamic component $a_{z,\text{dyn}} = a_z - 1.0g$ is separated so that all three axes oscillate symmetrically around the $0.0g$ datum during rest.
-* **Instrumental Seismic Intensity Mapping (USGS / MMI):**
-  Calculated PGA ($g$) is mapped in real time to the Modified Mercalli Intensity scale (MMI I through X) to categorize damage hazard from *Imperceptible* ($< 0.0017g$) up to *Violent* ($0.65 - 1.24g$) and *Extreme* ($\ge 1.24g$).
-
-### 4. Nyquist-Shannon Sampling & Frequency-Domain FFT Analysis
-* **Nyquist Criterion:**
-  For an IMU sampling rate of $f_s = 50\text{ Hz}$, the maximum observable frequency (Nyquist limit) is:
-  $$f_{\text{Nyquist}} = \frac{f_s}{2} = 25.0\text{ Hz}$$
-* **Spectral Windowing:** An on-chip 64-sample Hamming windowed Discrete Fourier Transform decomposes the raw acceleration signal into discrete spectral bins with power magnitude in $g^2/\text{Hz}$.
-* **Hazard Zone Highlighting:** Civil and structural vibration hazards typically concentrate in the $1.0\text{ Hz} - 8.0\text{ Hz}$ band, visually bounded by threshold lines on the dashboard spectrum.
-
-### 5. Multi-Story Cantilever Shear Frame Kinematics
-* In multi-story framed buildings, lateral seismic force produces inter-story drift $\Delta_i = u_i - u_{i-1}$.
-* Upper floors undergo amplified cantilever lateral sway:
-  $$u(y) \propto \left(\frac{y}{H}\right)^\alpha$$
-* The 3D Digital Twin simulates this dynamic shear displacement by deflecting story levels along $X$ and $Z$ as a function of instantaneous acceleration magnitude and dominant excitation frequency.
-* **Diagonal Cross-Bracing Mechanics:** Tensile and compressive diagonal truss members resist lateral shear loads and reduce inter-story drift ratios.
-
-### 6. Static Tilt & Euler Angle Geometry
-* Static angular pitch ($\theta$) and roll ($\phi$) are derived from gravity vector projections:
-  $$\theta = \arctan\left(\frac{a_x}{\sqrt{a_y^2 + a_z^2}}\right), \quad \phi = \arctan\left(\frac{a_y}{\sqrt{a_x^2 + a_z^2}}\right)$$
-  Permanent post-tremor angular offset identifies foundation settlement, column tilt, or permanent plastic deformation.
+- **3D Digital Twin (`src/components/DigitalTwinViewer.tsx`)**
+  - Interactive Three.js / React Three Fiber 5-story braced structural tower with real-time pitch/roll interpolation, progressive inter-story lateral shear deformation, dynamic ground-shake grid, camera presets (`ISO`, `FRONT`, `TOP`, `RESET`), and stress-indexed shading (`NOMINAL`, `ELEVATED`, `CRITICAL`).
+- **Resonance Spectrum — FFT Domain (`src/components/ResonanceSpectrum.tsx`)**
+  - Live $0.0\text{--}25.0\text{ Hz}$ Nyquist frequency-domain analyzer fed by the ESP32's 64-sample Hamming-windowed FFT, displaying dominant excitation frequency ($f_{\text{exc}}$), resonant drift ($\Delta\%$), peak spectral magnitude, and $1.0\text{--}8.0\text{ Hz}$ structural hazard band highlighting.
+- **Tri-Axial SCADA Oscilloscope (`src/components/TelemetryGraph.tsx`)**
+  - 50 Hz IMU acquisition (`esp32/esp32.ino`) streamed over WebSocket (`20 Hz` / `50 ms` broadcast) into a 60-sample rolling oscilloscope with per-axis channel toggles (`X`, `Y`, `Z`), dynamic Z-axis gravity isolation ($a_{z,\text{dyn}} = a_z - 1.0g$) vs. raw mode, instantaneous PGA ($g$), and live MMI classification.
+- **TinyML On-Device Inference (`src/components/InferenceCard.tsx` & `esp32/esp32.ino`)**
+  - Embedded 5-feature Multi-Layer Perceptron (`Dense(5 -> 8, ReLU) -> Dense(8 -> 1, Sigmoid)`) executing on the ESP32 (TFLite Micro telemetry pipeline) with cycle latency readout and 3-tier hazard classification: `NOMINAL` ($\le 0.40$), `RESONANCE_WARNING` ($0.40\text{--}0.70$), and `SEISMIC_EVENT` ($> 0.70$).
+- **Safety Actuator & Trip Interface (`src/components/ActuatorStatus.tsx`)**
+  - Automated fail-safe deployment of the barrier relay/motor driver (`GPIO 23`) and audible alarm buzzer (`GPIO 19`) upon seismic breach, paired with manual WebSocket overrides and a **mute-latch** (`siren_muted`) that prevents incoming breach packets from re-triggering the siren until the event clears or `TARE / ZERO` is pressed.
+- **Incident Flight Recorder & Replay (`src/components/IncidentReplayModal.tsx` & `src/hooks/useEspTelemetry.ts`)**
+  - Automatically buffers a 15-second seismogram (up to 750 samples) upon `SEISMIC_EVENT`, with frame-by-frame timeline scrubbing, $1\times / 2\times$ playback into the 3D Twin and oscilloscope, and `.csv` export.
+- **Strict Watchdog & Synthetic Simulation Profiles (`src/App.tsx`)**
+  - 1500 ms telemetry watchdog drops status to `OFFLINE` on packet loss; includes built-in excitation vectors (`RESONANCE_SWEEP`, `EL_CENTRO_1940`, `STIFFNESS_DRIFT`, `FOUNDATION_SETTLEMENT`) for hardware-free demonstrations.
 
 ---
 
-## Key Capabilities
+## Tech Stack
 
-- **Strict Zero-Fake-Data Watchdog:** If no WebSocket packet arrives for $> 1500\text{ ms}$, `isConnected` drops to `false` and chart streams freeze with a `"DATA STREAM SEVERED"` badge.
-- **Edge TinyML Inference:** Sub-millisecond ANN classification on the microcontroller predicting structural collapse or seismic excursions before catastrophic failure occurs.
-- **On-Chip Harmonic FFT Engine:** Real-time extraction of dominant excitation frequency ($f_{\text{exc}}$) over the full $0.0 - 25.0\text{ Hz}$ Nyquist window.
-- **Dynamic Z-Axis Isolation:** DC static gravity offset ($1.0g$) is removed for dynamic waveform visualization ($a_{z,\text{dyn}} = a_z - 1.0g$) while displaying both raw and dynamic magnitudes.
-- **3D Digital Twin Viewer:** Real-time Three.js/R3F structural model with continuous pitch/roll lerp smoothing, multi-story shear deformation, and emergency seismic pulse.
-- **Incident Flight Recorder:** Automatically buffers 15 seconds of raw data snapshots when a `SEISMIC_EVENT` is detected, exportable as an earthquake seismogram `.csv`.
-- **Fail-Safe Physical Actuation:** Automated relay driving an emergency barrier solenoid with hardware limit-switch indicator and operator override over WebSocket.
+| Layer | Technologies & Libraries |
+| :--- | :--- |
+| **Frontend UI** | React `19.0.0`, TypeScript `5.7.2`, Vite `6.0.7`, Tailwind CSS `3.4.17`, Lucide React `1.16.0` |
+| **3D Visualization & Charts** | Three.js `0.186.1`, `@react-three/fiber` `9.8.1`, Recharts `3.10.1`, Custom SVG SCADA Oscilloscope & FFT Analyzer |
+| **Firmware (`esp32/esp32.ino`)** | Arduino C++, `WiFi`, `Wire`, `AsyncTCP`, `ESPAsyncWebServer`, `ArduinoJson`, `arduinoFFT`, `Adafruit_MPU6050`, `Adafruit_Sensor`, Custom C++ TinyML MLP (`5 -> 8 -> 1`) |
+| **Hardware** | ESP32 development board, MPU-6050 6-DoF Accelerometer/Gyroscope ($\pm 4g$, $\pm 500^\circ/\text{s}$, $21\text{ Hz}$ DLPF), Relay / Motor Driver module, Piezo Buzzer, Onboard Status LED |
 
 ---
 
-## Hardware Specification & Wiring Pinout
+## Hardware & Pinout
 
-| Peripheral | ESP32 Pin | Function | Notes |
+All pin assignments are defined in [`esp32/esp32.ino`](esp32/esp32.ino):
+
+| Component / Signal | ESP32 Pin | Firmware Constant / Bus | Direction & Electrical Notes |
 | :--- | :--- | :--- | :--- |
-| **MPU-6050 SDA** | `GPIO 21` | I2C Data | FastMode 400 kHz with pull-ups |
-| **MPU-6050 SCL** | `GPIO 22` | I2C Clock | FastMode 400 kHz with pull-ups |
-| **Relay Solenoid** | `GPIO 23` | Safety Barrier Driver | Active HIGH trigger |
-| **Piezo Buzzer** | `GPIO 19` | Audible Siren Alarm | Active HIGH trigger (105 dB) |
-| **Status LED** | `GPIO 2` | Heartbeat & System Health | Blinks on boot, solid when active |
+| **MPU-6050 `SDA`** | `GPIO 21` | `Wire.begin(21, 22)` | I2C Data |
+| **MPU-6050 `SCL`** | `GPIO 22` | `Wire.begin(21, 22)` | I2C Clock |
+| **Relay / Motor Driver** | `GPIO 23` | `RELAY_ACTUATOR_PIN` | Digital `OUTPUT`, Active `HIGH` (deploys barrier / drives actuator) |
+| **Audible Alarm Buzzer** | `GPIO 19` | `BUZZER_PIN` | Digital `OUTPUT`, Active `HIGH` |
+| **Status LED** | `GPIO 2` | `STATUS_LED_PIN` | Digital `OUTPUT` (blinks at 200 ms if MPU-6050 init fails; solid `HIGH` when ready) |
+| **Power & Reference** | `3V3` / `GND` | Common Rail | Power MPU-6050 from `3.3V`; share common `GND` across ESP32, MPU-6050, relay/driver, and buzzer |
 
 ---
 
-## Edge TinyML Model Specification
+## Getting Started (Installation & Setup)
 
-The ESP32 runs a custom forward-propagation inference neural network directly in C++ without heavy framework dependencies:
+### 1. Flash the ESP32 Firmware
 
-```
-Input Vector [5] ──► Dense [8, ReLU] ──► Dense [1, Sigmoid] ──► Anomaly Score (0.00 - 1.00)
-```
-
-### Input Feature Tensor
-1. `x[0]`: Dynamic Normalized Acceleration Magnitude ($g$)
-2. `x[1]`: Absolute Angular Pitch Deflection ($\text{deg} / 45^\circ$)
-3. `x[2]`: Absolute Angular Roll Deflection ($\text{deg} / 45^\circ$)
-4. `x[3]`: FFT Dominant Frequency Ratio ($f_{\text{exc}} / 25\text{ Hz}$)
-5. `x[4]`: Peak Spectral Amplitude Magnitude
-
-### Operational State Brackets
-
-| Anomaly Score | System State | Hardware & Dashboard Response |
-| :--- | :--- | :--- |
-| **$< 0.40$** | `NOMINAL` | Solenoid retracted, buzzer silent, green status pill |
-| **$0.40 - 0.70$** | `RESONANCE_WARNING` | Elevated harmonic excitation alert, amber banner |
-| **$\ge 0.70$** | `SEISMIC_EVENT` | **Instant barrier trip (GPIO 23)**, acoustic siren (GPIO 19), 15s incident flight recording |
-
----
-
-## WebSocket Telemetry Protocol
-
-Live JSON payload broadcast by the ESP32 over `ws://<ESP32_IP>/ws` every 50 ms:
-
-```json
-{
-  "connected": true,
-  "timestamp": 1728749280123,
-  "imu": {
-    "accel": { "x": 0.021, "y": -0.014, "z": 0.982 },
-    "tilt": { "pitch": 1.20, "roll": -0.40 }
-  },
-  "fft": {
-    "dominant_freq_hz": 4.20,
-    "peak_magnitude": 0.180
-  },
-  "inference": {
-    "anomaly_score": 0.120,
-    "probability": 0.120,
-    "state": "NOMINAL",
-    "inference_latency_ms": 14
-  },
-  "actuator": {
-    "safety_barrier_deployed": false,
-    "buzzer_state": false
-  }
-}
-```
-
-### Manual Command Payload (Dashboard ➔ ESP32)
-```json
-{
-  "toggle_actuator": true
-}
-```
-
----
-
-## Quickstart Guide
-
-### 1. ESP32 Firmware Setup
-
-1. Open [`esp32/esp32.ino`](esp32/esp32.ino) in Arduino IDE or PlatformIO.
-2. Install required Arduino libraries:
+1. Open [`esp32/esp32.ino`](esp32/esp32.ino) in **Arduino IDE** (or PlatformIO).
+2. Install the required Arduino libraries:
    - `Adafruit MPU6050`
    - `Adafruit Unified Sensor`
-   - `ArduinoJson` (v6+)
-   - `arduinoFFT` (v2+)
+   - `ArduinoJson`
+   - `arduinoFFT`
    - `ESPAsyncWebServer`
    - `AsyncTCP`
-3. Update Wi-Fi credentials:
+3. Set your local Wi-Fi credentials in `esp32/esp32.ino`:
    ```cpp
    const char *WIFI_SSID = "YOUR_WIFI_SSID";
    const char *WIFI_PASSWORD = "YOUR_WIFI_PASSWORD";
    ```
-4. Flash to your ESP32 board and open Serial Monitor at `115200 baud` to note the assigned IP address.
+4. Select your ESP32 board and serial port, then upload the sketch.
+5. Open the **Serial Monitor** at `115200` baud and record the printed IP address (`[WiFi] ESP32 IP Address: ...`).
 
-### 2. Frontend Dashboard Setup
+### 2. Run the Web Dashboard Locally
 
 ```bash
 # Clone the repository
 git clone https://github.com/AdityaBanavali/StrStat.git
 cd StrStat
 
-# Run one-shot setup script (installs dependencies and starts dev server)
-./dev.sh
-```
-
-Alternatively via npm:
-
-```bash
+# Install dependencies
 npm install
+
+# Start the Vite development server
 npm run dev
 ```
 
-Visit `http://localhost:5173/` in your browser. Enter your ESP32 IP in the **NODE** input field to begin streaming live telemetry.
+Or use the helper script:
+
+```bash
+./dev.sh
+```
+
+Open `http://localhost:5173` in your browser. To create a production build:
+
+```bash
+npm run build
+npm run preview
+```
 
 ---
 
-## Project Structure
+## Demo & Usage
 
-```
-.
-├── dev.sh                           # Automated environment launch script
-├── index.html                       # HTML5 entry point
-├── package.json                     # NPM package configuration
-├── tsconfig.json                    # TypeScript compilation rules
-├── tailwind.config.js               # Technical palette configuration
-├── esp32/
-│   └── esp32.ino                    # High-frequency sampling & TinyML firmware
-└── src/
-    ├── main.tsx                     # React DOM bootstrapping
-    ├── index.css                    # Technical typography & styling tokens
-    ├── types.ts                     # Telemetry & incident snapshot interfaces
-    ├── App.tsx                      # 2-column command console layout
-    ├── hooks/
-    │   └── useEspTelemetry.ts       # Zero-fake-data watchdog & flight recorder hook
-    ├── utils/
-    │   └── structuralMath.ts        # PGA, MMI mapping, & resonant drift math
-    └── components/
-        ├── DigitalTwinViewer.tsx    # 3D R3F multi-story shear frame simulation
-        ├── TelemetryGraph.tsx       # SCADA tri-axial oscilloscope with dynamic Z
-        ├── ResonanceSpectrum.tsx    # Full 0-25 Hz Nyquist resonance analyzer
-        ├── TiltVisualizer.tsx       # Digital bubble reticle
-        ├── InferenceCard.tsx        # TinyML anomaly gauge & latency indicators
-        ├── ActuatorStatus.tsx       # Fail-safe solenoid driver with limit-switch pill
-        └── EventLog.tsx             # Monospaced audit log & CSV exporter
-```
+### 1. Connecting to the ESP32 Node
+1. Ensure your workstation and the ESP32 are on the same Wi-Fi network.
+2. Enter the ESP32's IP address (e.g., `192.168.1.42` or `http://192.168.4.1`) in the **`NODE:`** input in the top command bar.
+3. Click **`CONNECT`** (toggleable) to open the WebSocket stream at `ws://<ESP32_IP>/ws`. The header badge switches to **`ONLINE // LIVE`** and displays live round-trip latency (`RTT`).
+4. *(Optional)* For offline testing without hardware, click **`MOCK DATA`** or select a profile from the **`VECTOR:`** menu (`RESONANCE_SWEEP`, `EL_CENTRO_1940`, `STIFFNESS_DRIFT`, `FOUNDATION_SETTLEMENT`).
+
+### 2. Zeroing with Tare / Calibration
+1. Mount the MPU-6050 on the structural frame and allow the rig to settle at static rest.
+2. Click **`TARE / ZERO`** in the header bar (`calibrateTare`). This captures the current `(ax, ay, az - 1.0)` bias and static `(pitch, roll)` mounting offset into `localStorage` (`aegis_imu_tare_offset`), zeroing the 3D Digital Twin and oscilloscope datum without altering dynamic gravity compensation.
+3. Click the reset icon beside **`TARED [ZERO]`** (`resetTare`) at any time to clear stored offsets. Pressing **`TARE / ZERO`** also clears any active siren mute-latch.
+
+### 3. Comparing Un-Damped vs. Damped Structural Responses
+1. **Un-Damped Baseline Run:** Excite the bare test frame (no Tuned Mass Damper / base isolation) at or near its natural frequency ($3.2\text{--}4.0\text{ Hz}$). Record the peak `PGA (g)`, `MMI` tier, `IS 1893` inter-story drift ratio on the 3D Digital Twin, `Peak Magnitude` on the Resonance Spectrum, and TinyML `Anomaly Score`. If `anomaly_score > 0.70` triggers a `SEISMIC_EVENT`, the 15-second **Incident Flight Recorder** captures the run—click **`EXPORT CSV`** or **`OPEN REPLAY`** to inspect frame-by-frame.
+2. **Damped / Isolated Run:** Engage your Tuned Mass Damper (TMD), diagonal cross-bracing, or base-isolation mount, click **`TARE / ZERO`** if static tilt changed, and apply the same excitation sweep.
+3. **Evaluate Attenuation:** Compare the damped telemetry and exported `.csv` against the baseline to verify reductions in resonant peak amplitude, dynamic magnification, inter-story drift ratio ($< 0.004$ elastic compliance), and TinyML hazard state.
+4. **Actuator & Siren Control:** Use **`PHYSICAL BARRIER`** and **`PIEZO ACOUSTIC ALARM`** controls in the Safety Actuator panel to test relay/solenoid actuation (`GPIO 23`) or silence the buzzer (`GPIO 19`) via the mute-latch during sustained testing.
 
 ---
 
 ## License
 
-Distributed under the **MIT License**. See [`LICENSE`](LICENSE) for complete terms.
-# Projects
+Licensed under the **MIT License**. See [`LICENSE`](LICENSE) for details.

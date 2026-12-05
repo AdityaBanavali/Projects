@@ -13,6 +13,7 @@ import {
   calculateTotalAcceleration,
   mapPgaToMmi,
   calculateResonantFrequencyDrift,
+  calculateInterStoryDrift,
   NOMINAL_BASELINE_FREQ_HZ,
   getStoredTareOffset,
   saveTareOffset,
@@ -31,6 +32,12 @@ export interface UseEspTelemetryOptions {
   incidentDurationMs?: number;
 }
 
+export interface AlertDispatchResult {
+  status: 'sent' | 'error';
+  message: string;
+  timestamp: number;
+}
+
 export interface UseEspTelemetryResult {
   telemetry: EspTelemetryPayload | null;
   isConnected: boolean;
@@ -46,6 +53,8 @@ export interface UseEspTelemetryResult {
   simProfile: SimulationProfile;
   setSimProfile: (profile: SimulationProfile) => void;
   sirenMuted: boolean;
+  alertSent: boolean;
+  lastAlertResult: AlertDispatchResult | null;
   tareOffset: TareOffset;
   calibrateTare: () => TareOffset;
   resetTare: () => void;
@@ -70,6 +79,7 @@ export interface UseEspTelemetryResult {
 const ROLLING_BUFFER_MAX_SAMPLES = 60;
 const WATCHDOG_THRESHOLD_MS = 1500;
 const INCIDENT_DURATION_MS = 15000;
+const ALERT_COOLDOWN_MS = 60000;
 
 /**
  * Normalizes an HTTP/IP or WebSocket address into a valid ESP32 WebSocket URI: ws://<IP>/ws
@@ -174,6 +184,22 @@ export function useEspTelemetry({
     setSirenMuted(muted);
   }, []);
 
+  // Email Alert Latch & 60-second Cooldown (one email per seismic breach event)
+  const [alertSent, setAlertSent] = useState<boolean>(false);
+  const [lastAlertResult, setLastAlertResult] = useState<AlertDispatchResult | null>(null);
+  const alertSentRef = useRef<boolean>(false);
+  const lastAlertAtRef = useRef<number>(0);
+  const simProfileRef = useRef<SimulationProfile>(simProfile);
+  simProfileRef.current = simProfile;
+
+  const resetAlertLatch = useCallback((clearCooldown = false) => {
+    alertSentRef.current = false;
+    setAlertSent(false);
+    if (clearCooldown) {
+      lastAlertAtRef.current = 0;
+    }
+  }, []);
+
   // Rolling buffers: strictly last 60 samples
   const [accelBuffer, setAccelBuffer] = useState<AccelSample[]>([]);
   const [frequencyBuffer, setFrequencyBuffer] = useState<FrequencySample[]>([]);
@@ -227,6 +253,7 @@ export function useEspTelemetry({
 
   // Tare Calibration Functions
   const calibrateTare = useCallback((): TareOffset => {
+    resetAlertLatch(true);
     updateSirenMuted(false);
     if (simProfile === 'LIVE' && wsRef.current?.readyState === WebSocket.OPEN) {
       try {
@@ -264,7 +291,7 @@ export function useEspTelemetry({
     saveTareOffset(newOffset);
     setTareOffset(newOffset);
     return newOffset;
-  }, [simProfile, updateSirenMuted]);
+  }, [resetAlertLatch, simProfile, updateSirenMuted]);
 
   const resetTare = useCallback((): void => {
     clearTareOffset();
@@ -489,6 +516,68 @@ export function useEspTelemetry({
       // 3. Incident Trigger Buffer Management:
       const isSeismicEvent = payload.inference.state === 'SEISMIC_EVENT';
 
+      if (payload.inference.state === 'NOMINAL' && !isBreach && alertSentRef.current) {
+        resetAlertLatch(false);
+      }
+
+      if (isBreach) {
+        const now = Date.now();
+        if (!alertSentRef.current && now - lastAlertAtRef.current >= ALERT_COOLDOWN_MS) {
+          alertSentRef.current = true;
+          lastAlertAtRef.current = now;
+          setAlertSent(true);
+
+          const mmiEval = mapPgaToMmi(pga);
+          const driftEval = calculateInterStoryDrift(
+            pga,
+            dominantFreq,
+            payload.imu.tilt.pitch,
+            payload.imu.tilt.roll
+          );
+
+          void fetch('/api/send-alert', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              anomalyScore: payload.inference.anomaly_score,
+              dominantFreqHz: dominantFreq,
+              peakMagnitude: payload.fft.peak_magnitude,
+              interStoryDriftMm: Number(driftEval.displacementMm.toFixed(2)),
+              driftRatio: Number(driftEval.driftRatio.toFixed(5)),
+              driftStatus: driftEval.statusText,
+              pgaG: Number(pga.toFixed(4)),
+              mmi: `${mmiEval.roman} (${mmiEval.hazard})`,
+              timestamp: payload.timestamp || now,
+              source: simProfileRef.current
+            })
+          })
+            .then(async (res) => {
+              const data = (await res.json().catch(() => ({}))) as { error?: string };
+              if (!res.ok) {
+                setLastAlertResult({
+                  status: 'error',
+                  message: data.error || `HTTP ${res.status}`,
+                  timestamp: Date.now()
+                });
+                return;
+              }
+              setLastAlertResult({
+                status: 'sent',
+                message: 'Critical seismic alert dispatched to aditya.banavali04@gmail.com',
+                timestamp: Date.now()
+              });
+            })
+            .catch((err) => {
+              const msg = err instanceof Error ? err.message : 'Network error';
+              setLastAlertResult({
+                status: 'error',
+                message: msg,
+                timestamp: Date.now()
+              });
+            });
+        }
+      }
+
       if (isSeismicEvent && !isRecordingIncidentRef.current) {
         isRecordingIncidentRef.current = true;
         incidentStartTimeRef.current = Date.now();
@@ -531,7 +620,7 @@ export function useEspTelemetry({
         setIncidentFlightRecorder((prev) => [...prev, snapshot]);
       }
     },
-    [incidentDurationMs, isReplayActive, nominalFreqHz, resetWatchdog, updateSirenMuted]
+    [incidentDurationMs, isReplayActive, nominalFreqHz, resetAlertLatch, resetWatchdog, updateSirenMuted]
   );
 
   // CSV Export utility
@@ -979,6 +1068,8 @@ export function useEspTelemetry({
     simProfile,
     setSimProfile,
     sirenMuted,
+    alertSent,
+    lastAlertResult,
     tareOffset,
     calibrateTare,
     resetTare,

@@ -79,6 +79,8 @@ export default function App() {
     simProfile,
     setSimProfile,
     sirenMuted,
+    alertSent,
+    lastAlertResult,
     tareOffset,
     calibrateTare,
     resetTare,
@@ -159,6 +161,15 @@ export default function App() {
     }
     prevBarrierRef.current = barrier;
   }, [telemetry, addLog]);
+
+  useEffect(() => {
+    if (!lastAlertResult) return;
+    if (lastAlertResult.status === 'sent') {
+      addLog(`EMAIL ALERT: ${lastAlertResult.message}`, 'CRITICAL');
+    } else {
+      addLog(`EMAIL ALERT FAILED: ${lastAlertResult.message}`, 'WARN');
+    }
+  }, [lastAlertResult, addLog]);
 
   const hasIncidentData = incidentFlightRecorder.length > 0;
   const currentProfileObj = SIM_PROFILES.find((p) => p.id === simProfile) || SIM_PROFILES[0];
@@ -581,6 +592,7 @@ export default function App() {
           {dropCount > 0 && <span className="text-rose-400">DROPS: {dropCount}</span>}
           <span>TINYML: TFLITE MICRO</span>
           <span>SENSOR: MPU6050 (±2g)</span>
+          {alertSent && <span className="text-amber-400">EMAIL ALERT: LATCHED</span>}
           {isTared && <span className="text-cyan-400">CALIBRATED: TARED</span>}
         </div>
       </footer>
