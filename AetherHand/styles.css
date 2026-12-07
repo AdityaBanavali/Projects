@@ -1,0 +1,336 @@
+:root {
+  --bg-void: #05070a;
+  --cyan: #00f0ff;
+  --cyan-dim: rgba(0, 240, 255, 0.28);
+  --cyan-faint: rgba(0, 240, 255, 0.08);
+  --panel-bg: rgba(5, 7, 10, 0.72);
+  --text-main: #d8faff;
+  --text-muted: rgba(0, 240, 255, 0.6);
+  --font-mono: "SFMono-Regular", "JetBrains Mono", "Fira Code", Menlo, Consolas, monospace;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--bg-void);
+  color: var(--text-main);
+  font-family: var(--font-mono);
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+#app {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  background: radial-gradient(circle at 50% 50%, #091018 0%, var(--bg-void) 70%);
+}
+
+#scene-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: grab;
+}
+
+#scene-canvas:active {
+  cursor: grabbing;
+}
+
+.hud-panel {
+  background: var(--panel-bg);
+  border: 1px solid var(--cyan-dim);
+  box-shadow: 0 0 18px rgba(0, 240, 255, 0.08), inset 0 0 12px rgba(0, 240, 255, 0.03);
+  backdrop-filter: blur(8px);
+}
+
+.hud-layer {
+  position: fixed;
+  z-index: 10;
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+
+/* Top-Left Telemetry HUD */
+#hud-top-left {
+  top: 20px;
+  left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.telemetry-panel {
+  padding: 12px 14px;
+  min-width: 240px;
+}
+
+.hud-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid rgba(0, 240, 255, 0.16);
+}
+
+.brand-tag {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--cyan);
+}
+
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--cyan);
+  box-shadow: 0 0 8px var(--cyan);
+}
+
+.status-dot.mouse {
+  background: #ffd166;
+  box-shadow: 0 0 8px #ffd166;
+}
+
+.telemetry-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.telemetry-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.telemetry-item .label {
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  color: var(--text-muted);
+}
+
+.telemetry-item .value {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--text-main);
+}
+
+.gesture-badge {
+  color: var(--cyan) !important;
+  text-shadow: 0 0 8px rgba(0, 240, 255, 0.55);
+}
+
+.hud-controls {
+  display: flex;
+  gap: 8px;
+}
+
+.hud-btn {
+  background: var(--panel-bg);
+  border: 1px solid var(--cyan-dim);
+  color: var(--cyan);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  padding: 6px 10px;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.hud-btn:hover {
+  background: var(--cyan-faint);
+  border-color: var(--cyan);
+  box-shadow: 0 0 12px rgba(0, 240, 255, 0.25);
+}
+
+.hud-btn.active {
+  background: rgba(0, 240, 255, 0.16);
+  border-color: var(--cyan);
+}
+
+/* Bottom-Center Mode Switcher */
+.mode-bar {
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  padding: 4px;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.mode-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 8px 14px;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.mode-btn:hover {
+  color: var(--text-main);
+  background: var(--cyan-faint);
+}
+
+.mode-btn.active {
+  color: var(--bg-void);
+  background: var(--cyan);
+  border-color: var(--cyan);
+  box-shadow: 0 0 14px rgba(0, 240, 255, 0.45);
+  font-weight: 700;
+}
+
+.stl-divider {
+  width: 1px;
+  margin: 4px 2px;
+  background: var(--cyan-dim);
+}
+
+.stl-hint-btn {
+  background: transparent;
+  border: 1px dashed var(--cyan-dim);
+  color: var(--cyan);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  padding: 8px 10px;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.stl-hint-btn:hover,
+.stl-hint-btn.active {
+  background: rgba(0, 240, 255, 0.16);
+  border-color: var(--cyan);
+  border-style: solid;
+  box-shadow: 0 0 12px rgba(0, 240, 255, 0.3);
+}
+
+.drop-overlay {
+  position: fixed;
+  inset: 16px;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--cyan);
+  background: rgba(5, 7, 10, 0.78);
+  color: var(--cyan);
+  font-size: 14px;
+  letter-spacing: 0.18em;
+  text-shadow: 0 0 14px rgba(0, 240, 255, 0.7);
+  pointer-events: none;
+}
+
+/* Bottom-Right PIP */
+.pip-panel {
+  bottom: 20px;
+  right: 20px;
+  width: 240px;
+  padding: 8px;
+}
+
+.pip-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.pip-viewport {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: #030508;
+  border: 1px solid rgba(0, 240, 255, 0.18);
+  overflow: hidden;
+}
+
+#webcam-video,
+#landmark-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+}
+
+#webcam-video {
+  opacity: 0.72;
+  filter: contrast(1.1) saturate(0.4) hue-rotate(140deg);
+}
+
+.mouse-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 10px;
+  text-align: center;
+  background: rgba(5, 7, 10, 0.88);
+  color: var(--cyan);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+}
+
+.mouse-overlay small {
+  font-size: 8px;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* Clean recording mode: hide all buttons & HUD except webcam PIP and 3D canvas */
+body.hud-hidden #hud-top-left,
+body.hud-hidden #mode-switcher {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (max-width: 720px) {
+  .pip-panel {
+    width: 164px;
+    bottom: 72px;
+    right: 12px;
+  }
+
+  .mode-bar {
+    width: calc(100vw - 24px);
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  .mode-btn {
+    padding: 7px 8px;
+    font-size: 9px;
+  }
+}
+

@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AetherHand</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="app">
+    <canvas id="scene-canvas" aria-label="AetherHand 3D Viewport"></canvas>
+
+    <!-- Top-Left Minimal Telemetry HUD -->
+    <header id="hud-top-left" class="hud-layer">
+      <div class="hud-panel telemetry-panel" id="telemetry-panel">
+        <div class="hud-header-row">
+          <span class="brand-tag">AETHERHAND // v0.3</span>
+          <span class="status-dot" id="input-dot"></span>
+        </div>
+        <div class="telemetry-grid">
+          <div class="telemetry-item">
+            <span class="label">FPS</span>
+            <span class="value" id="fps-value">00</span>
+          </div>
+          <div class="telemetry-item">
+            <span class="label">GESTURE</span>
+            <span class="value gesture-badge" id="gesture-value">IDLE</span>
+          </div>
+          <div class="telemetry-item">
+            <span class="label">INPUT</span>
+            <span class="value" id="input-mode-value">INIT</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-controls">
+        <button id="hud-toggle-btn" class="hud-btn" type="button" title="Clean Recording Mode (H)">
+          HUD: ON
+        </button>
+        <button id="reset-view-btn" class="hud-btn" type="button" title="Reset View (R)">
+          RESET VIEW
+        </button>
+        <button id="input-toggle-btn" class="hud-btn" type="button" title="Switch Webcam / Mouse Mode (M)">
+          MOUSE MODE
+        </button>
+      </div>
+    </header>
+
+    <!-- Bottom-Center Mode Switcher -->
+    <nav id="mode-switcher" class="hud-layer hud-panel mode-bar" aria-label="Visualization Mode">
+      <button class="mode-btn" data-mode="particle" type="button">Particle Core</button>
+      <button class="mode-btn active" data-mode="wireframe" type="button">Wireframe Reactor</button>
+      <button class="mode-btn" data-mode="cad" type="button">Exploded CAD</button>
+      <button class="mode-btn" data-mode="stark" type="button">STARK ARM</button>
+      <span class="stl-divider" aria-hidden="true"></span>
+      <button id="load-stl-btn" class="stl-hint-btn" type="button" title="Drag & drop or click to load .STL">
+        LOAD STL
+      </button>
+      <input id="stl-file-input" type="file" accept=".stl" hidden />
+    </nav>
+
+    <div id="drop-overlay" class="drop-overlay hidden">
+      <span>DROP .STL MODEL TO LOAD HOLOGRAM</span>
+    </div>
+
+    <!-- Bottom-Right PIP Webcam + Landmark Overlay -->
+    <aside id="pip-container" class="hud-layer hud-panel pip-panel">
+      <div class="pip-header">
+        <span>OPTICAL TRACKER</span>
+        <span id="pip-status">STANDBY</span>
+      </div>
+      <div class="pip-viewport">
+        <video id="webcam-video" autoplay playsinline muted></video>
+        <canvas id="landmark-canvas"></canvas>
+        <div id="mouse-fallback-overlay" class="mouse-overlay hidden">
+          <span>NO WEBCAM DETECTED</span>
+          <small>MOUSE MODE ACTIVE</small>
+          <small>DRAG: ORBIT · WHEEL: PINCH · SPACE/DBL-CLICK: EXPLODE</small>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
+
