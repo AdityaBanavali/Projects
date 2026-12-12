@@ -1,0 +1,1 @@
+Rules: Strict @ARCHITECTURE.md compliance. Max 200 lines/file. Zero prose/explanations. No boilerplate comments. Output file diffs or new files only.

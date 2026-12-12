@@ -1,0 +1,23 @@
+@import "tailwindcss";
+
+html,
+body,
+#root {
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+.sim-bp-glyph {
+  background: #ef4444;
+  border-radius: 9999px;
+  width: 9px !important;
+  height: 9px !important;
+  margin-left: 4px;
+  margin-top: 5px;
+}
+
+.sim-paused-line {
+  background: rgba(245, 158, 11, 0.22);
+}
